@@ -50,6 +50,17 @@ def live(cfg, service):
     t.join(5)
 
 
+def test_meta_muse_can_register_with_default_redirects(live):
+    response = httpx2.post(f"{live}/register", json={
+        "client_name": "meta-muse-test",
+        "redirect_uris": ["https://agent.meta.ai/api/hatch/oauth/callback"],
+        "grant_types": ["authorization_code", "refresh_token"],
+        "response_types": ["code"],
+        "token_endpoint_auth_method": "none",
+    })
+    assert response.status_code == 201
+
+
 def test_requires_auth(live):
     r = httpx2.post(f"{live}/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
                    headers={"Accept": "application/json, text/event-stream"})

@@ -421,7 +421,7 @@ claude.ai 的自訂連接器支援 **OAuth（含 Dynamic Client Registration）*
 
 - 提供 `/.well-known/oauth-protected-resource`、`/.well-known/oauth-authorization-server`、`/register`（DCR）、`/authorize`（PKCE S256）、`/token`（含 refresh token 輪替）、`/revoke`。
 - `/authorize` 會導到 `/login` 密碼頁，只有知道 `KNEE_OWNER_PASSWORD` 的人能核發 token；連續 5 次錯誤鎖 15 分鐘。
-- DCR 只接受 `KNEE_ALLOWED_REDIRECTS` 內的 callback（預設 `https://claude.ai/api/mcp/auth_callback`、`https://claude.com/api/mcp/auth_callback`）。
+- DCR 只接受 `KNEE_ALLOWED_REDIRECTS` 內的 callback（預設包含 `https://claude.ai/api/mcp/auth_callback`、`https://claude.com/api/mcp/auth_callback`、Meta Muse 的 `https://agent.meta.ai/api/hatch/oauth/callback`）。若設定此環境變數，會整串取代預設清單，需保留原值並加入 Meta Muse callback。Meta Muse 的 Origin `https://agent.meta.ai` 亦已列入白名單。
 - access token 1 小時、refresh token 30 天，皆以 SHA-256 雜湊存在 `<cache>/auth.json`。
 
 步驟：

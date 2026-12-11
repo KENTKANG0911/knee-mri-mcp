@@ -173,7 +173,7 @@ def make_app(cfg: Config, service: KneeService):
     security = TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
         allowed_hosts=hosts,
-        allowed_origins=[cfg.public_url, "https://claude.ai", "https://claude.com", f"http://localhost:{cfg.port}",
+        allowed_origins=[cfg.public_url, "https://claude.ai", "https://claude.com", "https://agent.meta.ai", f"http://localhost:{cfg.port}",
                          "http://localhost:6274", "http://127.0.0.1:6274"],
     )
     return mcp.streamable_http_app(stateless_http=True, transport_security=security, host=cfg.host)

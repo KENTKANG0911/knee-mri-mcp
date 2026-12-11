@@ -70,6 +70,7 @@ class Config:
             allowed_redirect_prefixes=_split(env.get("KNEE_ALLOWED_REDIRECTS"))
             or [
                 "https://claude.ai/api/mcp/auth_callback",
+                "https://agent.meta.ai/api/hatch/oauth/callback",
                 "https://claude.com/api/mcp/auth_callback",
                 "https://chatgpt.com/connector/oauth/",
                 "https://chatgpt.com/connector_platform_oauth_redirect",
