@@ -82,7 +82,8 @@ async def test_bearer_token_get_slice_over_http(live):
     assert r.content[0].type == "image" and r.content[0].mime_type == "image/png"
 
 
-async def test_oauth_flow_like_claude_ai(live):
+@pytest.mark.parametrize("redirect,auth_method", [(REDIRECT, "none"), ("https://www.cursor.com/agents/mcp/oauth/callback", "none"), ("https://grok.com/connectors-oauth-exchange-code/", "client_secret_post")])
+async def test_oauth_flow_like_claude_ai(live, redirect, auth_method):
     async with httpx2.AsyncClient(base_url=live, follow_redirects=False) as h:
         meta = (await h.get("/.well-known/oauth-authorization-server")).json()
         assert meta["registration_endpoint"].endswith("/register")
@@ -91,13 +92,13 @@ async def test_oauth_flow_like_claude_ai(live):
         assert bad.status_code == 400
 
         reg = (await h.post("/register", json={
-            "redirect_uris": [REDIRECT], "client_name": "claude", "token_endpoint_auth_method": "none",
+            "redirect_uris": [redirect], "client_name": "test", "token_endpoint_auth_method": auth_method,
             "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"],
         })).json()
         verifier = secrets.token_urlsafe(48)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         auth = await h.get("/authorize", params={
-            "response_type": "code", "client_id": reg["client_id"], "redirect_uri": REDIRECT,
+            "response_type": "code", "client_id": reg["client_id"], "redirect_uri": redirect,
             "code_challenge": challenge, "code_challenge_method": "S256", "state": "st1",
             "resource": f"{live}/mcp",
         })
@@ -110,19 +111,21 @@ async def test_oauth_flow_like_claude_ai(live):
         ok = await h.post("/login", data={"req": req, "password": PASSWORD})
         assert ok.status_code == 302
         cb = urlparse(ok.headers["location"])
-        assert f"{cb.scheme}://{cb.netloc}{cb.path}" == REDIRECT
+        assert f"{cb.scheme}://{cb.netloc}{cb.path}" == redirect
         q = parse_qs(cb.query)
         assert q["state"] == ["st1"]
 
         tok = (await h.post("/token", data={
-            "grant_type": "authorization_code", "code": q["code"][0], "redirect_uri": REDIRECT,
+            "grant_type": "authorization_code", "code": q["code"][0], "redirect_uri": redirect,
             "client_id": reg["client_id"], "code_verifier": verifier, "resource": f"{live}/mcp",
+            **({"client_secret": reg["client_secret"]} if auth_method != "none" else {}),
         })).json()
         assert tok["token_type"] == "Bearer" and tok["refresh_token"]
 
         replay = await h.post("/token", data={
-            "grant_type": "authorization_code", "code": q["code"][0], "redirect_uri": REDIRECT,
+            "grant_type": "authorization_code", "code": q["code"][0], "redirect_uri": redirect,
             "client_id": reg["client_id"], "code_verifier": verifier,
+            **({"client_secret": reg["client_secret"]} if auth_method != "none" else {}),
         })
         assert replay.status_code == 400
 
@@ -136,3 +139,21 @@ async def test_chatgpt_can_register(live):
             r = await h.post("/register", json={"redirect_uris": [uri], "client_name": "ChatGPT",
                                                 "token_endpoint_auth_method": "none"})
             assert r.status_code == 201, (uri, r.text)
+
+
+async def test_grok_callback_is_exact(live):
+    async with httpx2.AsyncClient(base_url=live) as h:
+        for uri in ("https://grok.com/connectors-oauth-exchange-code/evil", "https://grok.com/connectors-oauth-exchange-code/?next=evil", "https://grok.com.evil.example/connectors-oauth-exchange-code/", "https://example.com/callback"):
+            r = await h.post("/register", json={"redirect_uris": [uri], "client_name": "test"})
+            assert r.status_code == 400
+            assert r.json()["error"] == "invalid_redirect_uri"
+
+
+async def test_cursor_callback_is_exact(live):
+    async with httpx2.AsyncClient(base_url=live) as h:
+        for uri in ("https://www.cursor.com/agents/mcp/oauth/callback/evil", "https://www.cursor.com/agents/mcp/oauth/callback?next=evil", "https://www.cursor.com.evil.example/agents/mcp/oauth/callback"):
+            r = await h.post("/register", json={"redirect_uris": [uri], "client_name": "test"})
+            assert r.status_code == 400
+            assert r.json()["error"] == "invalid_redirect_uri"
+        r = await h.post("/register", json={"redirect_uris": ["https://www.cursor.com/agents/mcp/oauth/callback", "http://localhost:8787/callback"], "client_name": "cursor", "token_endpoint_auth_method": "none"})
+        assert r.status_code == 201

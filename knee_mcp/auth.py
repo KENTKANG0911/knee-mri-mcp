@@ -81,7 +81,12 @@ class OwnerAuthProvider:
         if not self.owner_password:
             raise RegistrationError("invalid_client_metadata", "OAuth login is disabled on this server")
         for uri in client_info.redirect_uris or []:
-            if not any(str(uri).startswith(p) for p in self.allowed_redirects):
+            if not any(
+                str(uri) == p if p in ("https://grok.com/connectors-oauth-exchange-code/",
+                                      "https://www.cursor.com/agents/mcp/oauth/callback")
+                else str(uri).startswith(p)
+                for p in self.allowed_redirects
+            ):
                 raise RegistrationError("invalid_redirect_uri", "redirect_uri is not allowed by this server")
         with self._lock:
             self._state["clients"][client_info.client_id] = client_info.model_dump(mode="json", exclude_none=True)

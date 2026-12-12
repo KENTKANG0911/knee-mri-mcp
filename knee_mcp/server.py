@@ -176,7 +176,8 @@ def make_app(cfg: Config, service: KneeService):
         allowed_origins=[cfg.public_url, "https://claude.ai", "https://claude.com", "https://agent.meta.ai", f"http://localhost:{cfg.port}",
                          "http://localhost:6274", "http://127.0.0.1:6274"],
     )
-    return mcp.streamable_http_app(stateless_http=True, transport_security=security, host=cfg.host)
+    from .oauth_audit import OAuthAudit
+    return OAuthAudit(mcp.streamable_http_app(stateless_http=True, transport_security=security, host=cfg.host))
 
 
 def _safe_warm_index(service: KneeService) -> None:
@@ -246,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
     # Build the Drive index right away so the first tool call does not wait ~15 s for it.
     threading.Thread(target=lambda: _safe_warm_index(service), daemon=True).start()
 
-    uvicorn.run(make_app(cfg, service), host=cfg.host, port=cfg.port, proxy_headers=True, forwarded_allow_ips="127.0.0.1")
+    uvicorn.run(make_app(cfg, service), host=cfg.host, port=cfg.port, proxy_headers=True, forwarded_allow_ips="127.0.0.1", access_log=False)
     return 0
 
 

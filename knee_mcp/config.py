@@ -69,6 +69,8 @@ class Config:
             owner_password=env.get("KNEE_OWNER_PASSWORD", ""),
             allowed_redirect_prefixes=_split(env.get("KNEE_ALLOWED_REDIRECTS"))
             or [
+                "https://grok.com/connectors-oauth-exchange-code/",
+                "https://www.cursor.com/agents/mcp/oauth/callback",
                 "https://claude.ai/api/mcp/auth_callback",
                 "https://agent.meta.ai/api/hatch/oauth/callback",
                 "https://claude.com/api/mcp/auth_callback",
